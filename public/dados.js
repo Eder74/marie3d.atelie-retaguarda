@@ -20,8 +20,9 @@ function confere(id, d) {
     historico: d.equipe === true ? d.historico || [] : [], ...(d.equipe === true && d.valores ? { valores: d.valores } : {}), ...(d.exemplo ? { exemplo: true } : {}),
     itens: (Array.isArray(d.itens) ? d.itens : []).slice(0, 60).map(i => {
       const n = { id: t(i?.id, 40), nome: t(i?.nome, 80), detalhe: t(i?.detalhe, 250), qtd: Math.min(99, Math.max(1, Math.floor(Number(i?.qtd)) || 1)) };
-      if (typeof i?.op === "string") n.op = i.op; if (Number.isInteger(i?.cor)) n.cor = i.cor; if (i?.texto) n.texto = t(i.texto, 80);
+      if (typeof i?.op === "string") n.op = i.op; if (Number.isInteger(i?.cor)) n.cor = i.cor; if (i?.acab) n.acab = t(i.acab, 40); if (i?.texto) n.texto = t(i.texto, 80);
       if (d.equipe === true) for (const k of ["precoManual", "res", "falta"]) if (typeof i[k] === "number") n[k] = i[k];
+      if (d.equipe === true && Array.isArray(i.partes)) n.partes = i.partes;
       return n;
     }) };
 }

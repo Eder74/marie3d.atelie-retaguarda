@@ -72,3 +72,32 @@ window.CATALOGO=[
 {"id": "chaveiro-letra", "nome": "Chaveiro personalizado", "cats": ["Personalizados", "Chaveiros"], "desc": "Chaveiro em duas cores com a letra que você escolher. Ótimo para lembrancinhas e empresas.", "preco": null, "campo": {"rotulo": "Letra ou inicial", "obrig": false}, "sob": 1},
 {"id": "aerofolio", "nome": "Porta-chaves Aerofólio", "cats": ["Decoração", "Colecionáveis"], "desc": "Porta-chaves de parede no formato de traseira de carro esportivo, com ganchos.", "preco": null}
 ];
+// Postagens do Instagram mostradas no catálogo. Novas podem ser incluídas pela equipe.
+window.INSTA = [
+ {
+  "img": "img/insta-golden.jpg",
+  "alt": "Golden retriever natalino feito em 3D ao lado da foto do pet"
+ },
+ {
+  "img": "img/insta-trofeus-lideranca.jpg",
+  "alt": "Troféus personalizados para homenagem"
+ },
+ {
+  "img": "img/insta-trofeus-casa.jpg",
+  "alt": "Troféus coloridos para colaboradores"
+ },
+ {
+  "img": "img/insta-trofeus-lider.jpg",
+  "alt": "Troféus pretos e dourados com nomes"
+ },
+ {
+  "img": "img/insta-chaveiro.jpg",
+  "alt": "Chaveiro Jesus de tricô na mão"
+ },
+ {
+  "img": "img/insta-primeiro-aninho.jpg",
+  "alt": "Cavalinhos de balanço para festa de um ano"
+ }
+];
+// Sugestões de acabamento para peças impressas em 3D.
+window.ACABAMENTOS = ["Natural (camadas aparentes)", "Lixado", "Lixado com primer", "Pintado à mão", "Verniz brilhante", "Verniz fosco", "Efeito seda", "Efeito mármore", "Efeito madeira", "Metalizado", "Perolado", "Brilha no escuro"];

@@ -1,0 +1,54 @@
+rules_version = '2';
+// Regras de acesso do banco, para o catálogo e a retaguarda.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Faz parte da equipe quem tem um documento em equipe/ com o seu UID (criado só pelo console).
+    function equipe() {
+      return request.auth != null && exists(/databases/$(database)/documents/equipe/$(request.auth.uid));
+    }
+    function texto(v, max) { return v is string && v.size() <= max; }
+
+    // Pedido enviado por cliente: sempre novo, não pago, sem marcas da equipe e com hora do servidor.
+    function pedidoValido(d, id) {
+      return d.keys().hasOnly(['id', 'cliente', 'entrega', 'pagamento', 'obs', 'canal', 'totalVisto', 'itens', 'status', 'pago', 'criado', 'historico', 'versao', 'em'])
+        && d.id == id && id.matches('^[A-Z2-9]{5}$')
+        && d.status == 'novo' && d.pago == false && d.versao == 1 && d.em == request.time
+        && d.historico is list && d.historico.size() == 0
+        && d.cliente is map && d.cliente.keys().hasOnly(['nome', 'fone', 'endereco'])
+        && texto(d.cliente.nome, 80) && d.cliente.nome.size() > 0
+        && texto(d.cliente.fone, 20) && d.cliente.fone.size() >= 10
+        && texto(d.cliente.endereco, 250)
+        && d.entrega in ['Retirada', 'Entrega'] && d.pagamento in ['Pix', 'Dinheiro', 'Cartão']
+        && texto(d.obs, 400) && texto(d.canal, 20) && texto(d.criado, 30) && d.totalVisto is number
+        && d.itens is list && d.itens.size() >= 1 && d.itens.size() <= 60;
+    }
+
+    // Resumo sem dados pessoais. Só pode nascer junto com o próprio pedido.
+    function resumoValido(d, chave) {
+      return d.keys().hasOnly(['id', 'status', 'pago', 'criado', 'itens'])
+        && chave.matches('^[A-Z2-9]{5}-[0-9]{4}$') && chave.split('-')[0] == d.id
+        && d.status == 'novo' && d.pago == false && texto(d.criado, 30)
+        && d.itens is list && d.itens.size() >= 1 && d.itens.size() <= 60
+        && getAfter(/databases/$(database)/documents/pedidos/$(d.id)).data.em == request.time;
+    }
+
+    match /estoque/{id} {
+      allow read: if true;
+      allow write: if equipe();
+    }
+    match /pedidos/{id} {
+      allow create: if pedidoValido(request.resource.data, id) || equipe();
+      allow read, update, delete: if equipe();
+    }
+    match /acompanha/{chave} {
+      allow get: if true;
+      allow create: if resumoValido(request.resource.data, chave) || equipe();
+      allow list, update, delete: if equipe();
+    }
+    match /equipe/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+  }
+}

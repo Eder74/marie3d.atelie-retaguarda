@@ -91,6 +91,16 @@ const R = window.REGRAS = {
     });
     return Object.entries(n).map(([id, doc]) => ({ tipo: "estoque", id, doc }));
   },
+  // pagamentos de um pedido. Pedidos antigos só tinham "pago": valem como um pagamento único do total.
+  pags(est, p) {
+    if (p.pagamentos) return p.pagamentos;
+    return p.pago ? [{ em: [...(p.historico || [])].reverse().find(h => h.txt === "Pagamento recebido")?.em || p.criado, valor: (p.valores || R.conta(est, p.itens)).total, forma: p.pagamento }] : [];
+  },
+  fin(est, p) {
+    const c = p.valores || R.conta(est, p.itens), rec = cent(R.pags(est, p).reduce((a, x) => a + x.valor, 0)), can = p.status === "cancelado", falta = can ? 0 : cent(Math.max(0, c.total - rec));
+    return { total: c.total, recebido: rec, falta, consulta: c.consulta || 0, sit: can ? (rec > 0 ? "devolver" : "cancelado") : !falta && !c.consulta ? "pago" : rec > 0 ? "parcial" : "receber" };
+  },
+  quita(est, n) { if (n.pagamentos) n.pago = R.fin(est, n).sit === "pago"; },
   marca(ped, txt) { ped.historico = [...(ped.historico || []), { em: new Date().toISOString(), txt }].slice(-40); },
   validar(est, ped) {
     const n = structuredClone(ped), c = R.conferir(est, n.itens);
@@ -101,6 +111,7 @@ const R = window.REGRAS = {
     const faltam = n.itens.reduce((a, i) => a + i.falta, 0);
     n.status = faltam ? "producao" : "pronto";
     R.marca(n, faltam ? `Estoque validado: ${faltam} ${faltam > 1 ? "peças" : "peça"} para produzir` : "Estoque validado: tudo reservado");
+    R.quita(est, n);
     return [{ tipo: "pedido", id: n.id, doc: n }, ...R.mexe(est, n.itens, -1)];
   },
   produzido(ped, x) {

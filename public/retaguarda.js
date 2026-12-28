@@ -5,8 +5,8 @@ const quando = iso => { const d = new Date(iso), m = (Date.now() - d) / 6e4; ret
 const NOMES = { novo: "Validar estoque", producao: "Em produção", pronto: "Prontos", entregue: "Entregues", cancelado: "Cancelados" };
 const totais = c => c.descontos.map(d => `<div class="tot pm"><span>Promoção ${esc(d.nome)}</span><span>−${rs(d.valor)}</span></div>`).join("") + `<div class="tot g num"><span>Total</span><span>${rs(c.total)}</span></div>` + (c.consulta ? `<p class="mut">${pl(c.consulta, "item tem", "itens têm")} preço sob consulta. Confirmamos o valor antes de produzir.</p>` : "");
 const LINK = /^https?:/.test(LOJA.catalogo || "") ? esc(LOJA.catalogo) : "";
-let est = {}, pedidos = [], vista = "pedidos", aba = "novo", sel = null, ocupado = false, confirma = "", filtroE = "", soFalta = false, buscaP = "", filtroI = "", filtroS = "todos", pags = { ped: 1, prod: 1, est: 1, cad: 1, promo: 1, cat: 1 };
-$("ret").innerHTML = `<div class="rt"><div class="w"><span class="marca"><img src="img/logo.png" alt="" width="44" height="44">Retaguarda</span><div class="ab" id="ab"></div></div></div><div class="w" id="rv"></div><dialog id="dlItem" aria-label="Cadastro de item"></dialog><dialog id="dlNovo" aria-label="Lançar pedido"></dialog><dialog id="dlPromo" aria-label="Cadastro de promoção"></dialog>`;
+let est = {}, pedidos = [], vista = "pedidos", aba = "novo", sel = null, ocupado = false, confirma = "", filtroE = "", soFalta = false, buscaP = "", filtroI = "", filtroS = "todos", pags = { ped: 1, prod: 1, est: 1, cad: 1, promo: 1, cat: 1, fin: 1 };
+$("ret").innerHTML = `<div class="rt"><div class="w"><span class="marca"><img src="img/logo.png" alt="" width="44" height="44">Retaguarda</span><div class="ab" id="ab"></div></div></div><div class="w" id="rv"></div><dialog id="dlItem" aria-label="Cadastro de item"></dialog><dialog id="dlNovo" aria-label="Lançar pedido"></dialog><dialog id="dlPag" aria-label="Registrar pagamento"></dialog><dialog id="dlPromo" aria-label="Cadastro de promoção"></dialog>`;
 
 const contaPed = p => p.valores ? { ...p.valores, consulta: 0 } : R.conta(est, p.itens);
 // Uma gravação por vez. As ops são calculadas só na vez delas, com os dados já atualizados.
@@ -28,7 +28,7 @@ function exemplos() {
   const N = (id, nome, fim, t, o) => ({ id, exemplo: true, status: "novo", pago: false, criado: h(t), historico: [], cliente: { nome, fone: "(62) 95550-" + fim, endereco: "" }, entrega: "Retirada", pagamento: "Pix", obs: "", canal: "Loja online", totalVisto: 0, ...o });
   const l = [N("EXEM1", "Ana (exemplo)", "0101", 1, { itens: [I("jesus", 2, { op: "o1" }), I("maria", 1, { op: "o0" })] }), N("EXEM2", "Carla (exemplo)", "0102", 5, { canal: "Instagram", itens: [I("enfeite-pet", 1, { texto: "Luna" }), I("enfeite-vermelho", 2, { texto: "Mariana" })] }), N("EXEM3", "Paulo (exemplo)", "0103", 26, { canal: "WhatsApp", entrega: "Entrega", cliente: { nome: "Paulo (exemplo)", fone: "(62) 95550-0103", endereco: "Rua de exemplo, 100" }, itens: [I("boneco-personalizado", 1, { texto: "Meu avô" }), I("banguela", 1)] }), N("EXEM4", "Júlia (exemplo)", "0104", 50, { itens: [I("ore-confie", 1, { op: "kit", cor: 1 })] })];
   l.forEach(p => p.totalVisto = R.conta(est, p.itens).total);
-  l[3] = R.validar({}, l[3])[0].doc;
+  l[3] = R.validar({}, l[3])[0].doc; l[3].pagamentos = [{ em: h(48), valor: 25, forma: "Pix" }];
   return l.map(doc => ({ tipo: "pedido", id: doc.id, doc }));
 }
 function apagarExemplos() {
@@ -46,31 +46,31 @@ function ret() {
   const at = document.activeElement, digitando = at?.dataset?.a && at.tagName === "INPUT" && at.type !== "checkbox" && at.value !== at.defaultValue;
   if (apertado || digitando) { pendente = true; return; }
   const aberto = BD.equipe, foco = document.activeElement?.id;
-  $("ab").innerHTML = (aberto ? [["pedidos", "Pedidos"], ["producao", "Produção"], ["estoque", "Estoque"], ["itens", "Itens"], ["promos", "Promoções"], ["cats", "Categorias"], ["insta", "Instagram"]].map(([k, n]) => `<button data-a="vista" data-v="${k}" aria-pressed="${k === vista}">${n}</button>`).join("") : "") + (LINK ? `<a href="${LINK}" target="_blank" rel="noopener">Ver catálogo</a>` : "") + (aberto && BD.modo === "firebase" ? `<button data-a="sair">Sair</button>` : "");
+  $("ab").innerHTML = (aberto ? [["pedidos", "Pedidos"], ["producao", "Produção"], ["fin", "Financeiro"], ["estoque", "Estoque"], ["itens", "Itens"], ["promos", "Promoções"], ["cats", "Categorias"], ["insta", "Instagram"]].map(([k, n]) => `<button data-a="vista" data-v="${k}" aria-pressed="${k === vista}">${n}</button>`).join("") : "") + (LINK ? `<a href="${LINK}" target="_blank" rel="noopener">Ver catálogo</a>` : "") + (aberto && BD.modo === "firebase" ? `<button data-a="sair">Sair</button>` : "");
   if (!aberto) {
     if ($("fLog")) return;
     $("rv").innerHTML = BD.modo === "carregando" ? `<p class="vazio">Abrindo a retaguarda</p>` : BD.modo === "firebase" ? `<form class="login" id="fLog"><h2>Entrar na retaguarda</h2><label class="f">E-mail<input id="lEmail" type="email" autocomplete="username" required></label><label class="f">Senha<input id="lSenha" type="password" autocomplete="current-password" required></label><p class="erro" id="erLog" role="alert"></p><button class="b p">Entrar</button></form>` : `<div class="vazio"><p>Esta área é só para a equipe da loja.</p></div>`;
     return;
   }
   const el = document.activeElement, pos = el?.selectionStart, dt = document.querySelector(".dt")?.scrollTop, dig = foco && el.closest("#rv") && el.tagName === "INPUT" && el.type !== "checkbox" ? el.value : null;
-  $("rv").innerHTML = vista === "pedidos" ? vPedidos() : vista === "producao" ? vProducao() : ({ estoque: vEstoque, itens: vItens, promos: vPromos, cats: vCats, insta: vInsta })[vista]();
+  $("rv").innerHTML = vista === "pedidos" ? vPedidos() : vista === "producao" ? vProducao() : ({ fin: vFin, estoque: vEstoque, itens: vItens, promos: vPromos, cats: vCats, insta: vInsta })[vista]();
   if (dt) document.querySelector(".dt")?.scrollTo(0, dt);
   if (foco && $(foco) && $("rv").contains($(foco))) { const n = $(foco); if (dig != null) n.value = dig; n.focus({ preventScroll: true }); if (n.dataset.a) n.select(); else try { n.setSelectionRange(pos, pos); } catch {} }
 }
 function vPedidos() {
   const q = semAcento(buscaP), l = pedidos.filter(p => q ? semAcento(cod(p.id) + p.cliente.nome + p.cliente.fone + p.itens.map(i => i.nome)).includes(q) : p.status === aba);
   if (aba === "novo" && !q) l.reverse();
-  const ativos = pedidos.filter(p => p.status !== "cancelado" && !p.pago), rec = ativos.reduce((a, p) => a + contaPed(p).total, 0);
+  const ativos = pedidos.filter(p => /receber|parcial/.test(R.fin(est, p).sit)), rec = ativos.reduce((a, p) => a + R.fin(est, p).falta, 0);
   const pg = pagina(l, 8, pags.ped, "ped"); pags.ped = pg.atual;
   if (!pg.itens.some(p => p.id === sel)) sel = pg.itens[0]?.id;
   const p = pedidos.find(x => x.id === sel);
   const vaz = { novo: "Nenhum pedido esperando validação.", producao: "Nada em produção.", pronto: "Nenhum pedido pronto para entregar.", entregue: "Nenhum pedido entregue ainda.", cancelado: "Nenhum pedido cancelado." };
   return `<div class="st" role="group" aria-label="Situação">${Object.entries(NOMES).map(([k, n]) => `<button data-a="aba" data-k="${k}" aria-pressed="${k === aba && !q}"><b class="num">${pedidos.filter(x => x.status === k).length}</b><span>${n}</span></button>`).join("")}</div>
   <div class="bar"><p>A receber: <b class="num">${rs(rec)}</b> em ${pl(ativos.length, "pedido", "pedidos")}</p><input type="search" id="bPed" placeholder="Código, cliente ou peça" aria-label="Buscar pedido" value="${esc(buscaP)}"><button class="b" data-a="novoPed">Lançar pedido</button>${pedidos.some(x => x.exemplo) ? `<button class="b" data-a="exFora">Apagar exemplos</button>` : ""}</div>
-  ${!pedidos.length ? `<div class="vazio"><h2 style="font-size:24px">Nenhum pedido ainda</h2><p>Os pedidos da loja aparecem aqui para você validar o estoque.<br>Quer ver como funciona? Carregue exemplos, que podem ser apagados depois.</p><button class="b p" data-a="exPor">Carregar 4 pedidos de exemplo</button></div>` : `<div class="du"><div><div class="lista">${pg.itens.map(x => { const c = contaPed(x); return `<button class="pe" data-a="sel" data-id="${esc(x.id)}" aria-pressed="${x.id === sel}"><b>${esc(x.cliente.nome)}</b><b class="r num">${rs(c.total)}${c.consulta ? " +" : ""}</b><small>${esc(cod(x.id))}, ${quando(x.criado)}, ${pl(x.itens.reduce((a, i) => a + i.qtd, 0), "peça", "peças")}</small><span class="r">${q ? `<span class="tag">${NOMES[x.status]}</span>` : c.consulta ? `<span class="tag al">Falta preço</span>` : x.pago ? `<span class="tag ok">Pago</span>` : `<span class="tag al">A receber</span>`}</span></button>`; }).join("") || `<p class="vazio">${q ? "Nenhum pedido encontrado." : vaz[aba]}</p>`}</div><nav class="pgs" aria-label="Páginas de pedidos">${pg.botoes}</nav></div>${p && l.length ? detalhe(p) : ""}</div>`}`;
+  ${!pedidos.length ? `<div class="vazio"><h2 style="font-size:24px">Nenhum pedido ainda</h2><p>Os pedidos da loja aparecem aqui para você validar o estoque.<br>Quer ver como funciona? Carregue exemplos, que podem ser apagados depois.</p><button class="b p" data-a="exPor">Carregar 4 pedidos de exemplo</button></div>` : `<div class="du"><div><div class="lista">${pg.itens.map(x => { const c = contaPed(x); return `<button class="pe" data-a="sel" data-id="${esc(x.id)}" aria-pressed="${x.id === sel}"><b>${esc(x.cliente.nome)}</b><b class="r num">${rs(c.total)}${c.consulta ? " +" : ""}</b><small>${esc(cod(x.id))}, ${quando(x.criado)}, ${pl(x.itens.reduce((a, i) => a + i.qtd, 0), "peça", "peças")}</small><span class="r">${q ? `<span class="tag">${NOMES[x.status]}</span>` : c.consulta ? `<span class="tag al">Falta preço</span>` : tagPag(x)}</span></button>`; }).join("") || `<p class="vazio">${q ? "Nenhum pedido encontrado." : vaz[aba]}</p>`}</div><nav class="pgs" aria-label="Páginas de pedidos">${pg.botoes}</nav></div>${p && l.length ? detalhe(p) : ""}</div>`}`;
 }
 function detalhe(p) {
-  const c = contaPed(p), f = p.status === "novo" ? R.conferir(est, p.itens) : null, faltam = f ? f.reduce((a, x) => a + x.falta, 0) : 0, nc = f?.some(x => x.tipo === "naocontado");
+  const fi = R.fin(est, p), c = contaPed(p), f = p.status === "novo" ? R.conferir(est, p.itens) : null, faltam = f ? f.reduce((a, x) => a + x.falta, 0) : 0, nc = f?.some(x => x.tipo === "naocontado");
   const msgs = { novo: `recebemos seu pedido ${cod(p.id)} e estamos conferindo os itens.`, producao: `seu pedido ${cod(p.id)} está em produção.`, pronto: `seu pedido ${cod(p.id)} está pronto! Vamos combinar a ${p.entrega.toLowerCase()}?`, entregue: `obrigado pela compra! Esperamos que goste do pedido ${cod(p.id)}.`, cancelado: `seu pedido ${cod(p.id)} foi cancelado.` };
   const itens = p.itens.map((i, x) => {
     const l = c.linhas[x], z = f?.[x]; let s = "";
@@ -82,15 +82,72 @@ function detalhe(p) {
     return `<div class="it"><img src="${img(R.CAT[i.id])}" alt=""><div><b>${i.qtd}× ${esc(i.nome)}</b><small>${esc(i.detalhe)}</small></div><b class="num">${l?.total == null ? "Definir preço" : rs(l.total)}</b>${s ? `<div class="x">${s}</div>` : ""}</div>`;
   }).join("");
   const id = esc(p.id), dif = p.status === "novo" && !c.consulta && !p.itens.some(i => i.precoManual != null) && Math.abs((p.totalVisto ?? c.total) - c.total) > .009;
-  return `<section class="dt" aria-label="Pedido ${id}"><div class="cab"><div><h2>${esc(p.cliente.nome)}</h2><p class="mut">Pedido ${cod(id)}, ${quando(p.criado)}, ${esc(p.canal)}</p></div><div>${p.pago ? `<span class="tag ok">Pago</span>` : `<span class="tag al">A receber</span>`}</div></div>
+  return `<section class="dt" aria-label="Pedido ${id}"><div class="cab"><div><h2>${esc(p.cliente.nome)}</h2><p class="mut">Pedido ${cod(id)}, ${quando(p.criado)}, ${esc(p.canal)}</p></div><div>${tagPag(p)}</div></div>
   <p>${esc(p.cliente.fone)}. ${esc(p.entrega)}${p.cliente.endereco ? ": " + esc(p.cliente.endereco) : ""}. Paga com ${esc(p.pagamento)}.${p.obs ? `<br>Observação: ${esc(p.obs)}` : ""}</p>
   <div>${itens}</div><div>${totais(c)}${dif ? `<p class="mut">O cliente viu ${rs(+p.totalVisto)} na loja. O preço mudou depois.</p>` : ""}</div>
+  ${fi.recebido ? `<div class="gp"><div class="fz num" style="padding:0"><div><span>Recebido</span><b>${rs(fi.recebido)}</b></div><div><span>${fi.sit === "devolver" ? "A devolver" : "Falta"}</span><b>${rs(fi.sit === "devolver" ? fi.recebido : fi.falta)}</b></div></div>${R.pags(est, p).map((x, n) => `<div class="nl"><div>${rs(x.valor)}<small>${esc(x.forma)}, ${dataBr(x.em)}</small></div><button class="lk" data-a="estorna" data-id="${id}" data-n="${n}">${p.status === "cancelado" ? "Marcar como devolvido" : "Estornar"}</button></div>`).join("")}</div>` : ""}
   ${nc ? `<p class="mut">Itens não contados entram como produção. Informe quanto você tem para reservar do estoque.</p>` : ""}
   <div class="ac">${p.status === "novo" ? `<button class="b p" data-a="validar" data-id="${id}" ${c.consulta ? "disabled" : ""}>${c.consulta ? "Defina o preço para validar" : faltam ? `Validar e produzir ${pl(faltam, "peça", "peças")}` : "Validar e reservar estoque"}</button>` : p.status === "pronto" ? `<button class="b p" data-a="entregar" data-id="${id}">Marcar como entregue</button>` : p.status === "cancelado" ? `<button class="b p" data-a="reabrir" data-id="${id}">Reabrir pedido</button>` : ""}
-  <a class="b" target="_blank" rel="noopener" href="${esc(zap(p.cliente.fone, `Olá, ${p.cliente.nome.split(" ")[0]}! Aqui é da Mariê 3D Ateliê: ${msgs[p.status]}${p.status === "novo" || p.status === "cancelado" || c.consulta || p.pago ? "" : ` Total: ${rs(c.total)}.`}`))}">Avisar cliente</a>
-  ${p.status !== "cancelado" ? `<button class="b" data-a="pago" data-id="${id}">${p.pago ? "Desmarcar pagamento" : "Marcar como pago"}</button>` : ""}
+  <a class="b" target="_blank" rel="noopener" href="${esc(zap(p.cliente.fone, `Olá, ${p.cliente.nome.split(" ")[0]}! Aqui é da Mariê 3D Ateliê: ${msgs[p.status]}${p.status === "novo" || p.status === "cancelado" || c.consulta || p.pago ? "" : ` Total: ${rs(c.total)}.${fi.recebido ? ` Já recebemos ${rs(fi.recebido)}, falta ${rs(fi.falta)}.` : ""}`}`))}">Avisar cliente</a>
+  ${p.status !== "cancelado" && (fi.falta || fi.consulta) ? `<button class="b" data-a="pagar" data-id="${id}">Registrar pagamento</button>` : ""}
   ${/novo|producao|pronto/.test(p.status) ? `<button class="b er" data-a="cancelar" data-id="${id}">${confirma === p.id ? "Confirmar cancelamento" : "Cancelar pedido"}</button>` : ""}</div>
   ${p.historico?.length ? `<ul class="hi">${[...p.historico].reverse().map(h => `<li>${esc(h.txt)}, ${quando(h.em)}</li>`).join("")}</ul>` : ""}</section>`;
+}
+const dataBr = iso => new Date(iso).toLocaleDateString("pt-BR");
+const PAG = { pago: ["ok", "Pago"], parcial: ["al", "Pago em parte"], receber: ["al", "A receber"], devolver: ["er", "Devolver"], cancelado: ["", "Cancelado"] };
+const tagPag = p => { const [c, t] = PAG[R.fin(est, p).sit]; return `<span class="tag ${c}">${t}</span>`; };
+
+/* ---------- financeiro ---------- */
+let finP = "mes", finS = "abertos", pagId = null;
+const PER = { mes: "Este mês", passado: "Mês passado", d30: "Últimos 30 dias", ano: "Este ano", tudo: "Todo o período" };
+function periodo() {
+  const h = new Date(), a = h.getFullYear(), m = h.getMonth();
+  return { mes: [new Date(a, m, 1), new Date(a, m + 1, 1)], passado: [new Date(a, m - 1, 1), new Date(a, m, 1)], d30: [new Date(a, m, h.getDate() - 29), new Date(a, m, h.getDate() + 1)], ano: [new Date(a, 0, 1), new Date(a + 1, 0, 1)], tudo: [new Date(0), new Date(9e12)] }[finP];
+}
+function dadosFin() {
+  const [i, f] = periodo(), no = iso => { const d = new Date(iso); return d >= i && d < f; }, base = pedidos.map(p => ({ p, f: R.fin(est, p) }));
+  const pags = base.flatMap(({ p }) => R.pags(est, p).map(x => ({ ...x, p }))), doPer = base.filter(({ p }) => no(p.criado));
+  return { base, pags, doPer, pagPer: pags.filter(x => no(x.em)), vendas: doPer.filter(({ p }) => p.status !== "cancelado") };
+}
+const listaFin = d => ({ abertos: d.base.filter(x => /receber|parcial/.test(x.f.sit)).reverse(), devolver: d.base.filter(x => x.f.sit === "devolver"), todos: d.doPer, pagos: d.doPer.filter(x => x.f.sit === "pago") })[finS];
+// barras: uma linha por item, valor escrito ao lado
+const barras = l => { const m = Math.max(...l.map(x => x.v), 0); return l.length ? `<div class="bs">${l.map(x => `<div title="${esc(x.n)}: ${rs(x.v)}"><span>${esc(x.n)}</span><i><u style="width:${m ? x.v / m * 100 : 0}%"></u></i><b class="num">${rs(x.v)}</b></div>`).join("")}</div>` : `<p class="mut">Nada no período.</p>`; };
+const agrupa = (l, k, v) => { const o = {}; l.forEach(x => o[k(x)] = (o[k(x)] || 0) + v(x)); return Object.entries(o).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v); };
+function vFin() {
+  const d = dadosFin(), S = (l, f) => l.reduce((a, x) => a + f(x), 0), rec = S(d.pagPer, x => x.valor), ven = S(d.vendas, x => x.f.total), ab = d.base.filter(x => /receber|parcial/.test(x.f.sit)), dev = d.base.filter(x => x.f.sit === "devolver"), sc = d.vendas.filter(x => x.f.consulta).length;
+  const h = new Date(), meses = Array.from({ length: 6 }, (_, i) => { const a = new Date(h.getFullYear(), h.getMonth() - 5 + i, 1), b = new Date(a.getFullYear(), a.getMonth() + 1, 1); return { n: a.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(" de ", " ").replace(".", ""), v: S(d.pags.filter(x => new Date(x.em) >= a && new Date(x.em) < b), x => x.valor) }; });
+  const itens = agrupa(d.vendas.flatMap(({ p }) => { const c = contaPed(p); return p.itens.map((i, x) => ({ n: i.nome, v: c.linhas?.[x]?.total || 0 })); }), x => x.n, x => x.v).filter(x => x.v).slice(0, 6);
+  const l = listaFin(d), pg = pagina(l, 8, pags.fin, "fin"); pags.fin = pg.atual;
+  return `<div class="bar" style="margin-top:0"><h2 style="margin-right:auto">Financeiro</h2><select id="fPer" aria-label="Período" style="width:auto">${Object.entries(PER).map(([k, n]) => `<option value="${k}" ${k === finP ? "selected" : ""}>${n}</option>`).join("")}</select></div>
+  <div class="rz num"><div class="g"><span>Recebido</span><b>${rs(rec)}</b><small>${pl(d.pagPer.length, "pagamento", "pagamentos")}</small></div><div><span>Vendido</span><b>${rs(ven)}</b><small>${pl(d.vendas.length, "pedido", "pedidos")}${sc ? `, ${sc} sem preço` : ""}</small></div><div><span>Valor médio por pedido</span><b>${rs(d.vendas.length ? ven / d.vendas.length : 0)}</b><small>no período</small></div><div><span>A receber hoje</span><b>${rs(S(ab, x => x.f.falta))}</b><small>${pl(ab.length, "pedido", "pedidos")}, de qualquer data</small></div>${dev.length ? `<div><span>A devolver</span><b class="erro">${rs(S(dev, x => x.f.recebido))}</b><small>${pl(dev.length, "pedido cancelado", "pedidos cancelados")}</small></div>` : ""}</div>
+  <div class="tri"><section class="cx"><h3>Recebido por mês</h3>${barras(meses)}</section><section class="cx"><h3>Recebido por forma de pagamento</h3>${barras(agrupa(d.pagPer, x => x.forma || "Outro", x => x.valor))}</section><section class="cx"><h3>Itens que mais venderam</h3>${barras(itens)}</section></div>
+  <div class="bar"><select id="fSit" aria-label="Pedidos mostrados" style="width:auto;margin-right:auto">${[["abertos", `A receber, de qualquer data (${ab.length})`], ["todos", `Pedidos do período (${d.doPer.length})`], ["pagos", "Pagos do período"], ["devolver", `A devolver (${dev.length})`]].map(([k, n]) => `<option value="${k}" ${k === finS ? "selected" : ""}>${n}</option>`).join("")}</select><button class="b" data-a="copiaFin">Copiar para planilha</button>${window.claude ? "" : `<button class="b" data-a="csvFin">Baixar CSV</button>`}</div>
+  <div class="cx"><div class="fr h"><span>Pedido</span><span>Total</span><span>Recebido</span><span>Falta</span><span>Situação</span><span></span></div>${pg.itens.map(({ p, f }) => `<div class="fr num"><div class="n"><b>${esc(p.cliente.nome)}</b><small>${esc(cod(p.id))}, ${dataBr(p.criado)}, ${NOMES[p.status].toLowerCase()}</small></div><div><span>Total</span>${rs(f.total)}${f.consulta ? " +" : ""}</div><div><span>Recebido</span>${rs(f.recebido)}</div><div><span>Falta</span><b>${rs(f.falta)}</b></div><div>${tagPag(p)}</div><div class="ac">${/receber|parcial/.test(f.sit) ? `<button class="b" data-a="pagar" data-id="${esc(p.id)}">Receber</button>` : ""}<button class="lk" data-a="verPed" data-id="${esc(p.id)}">Abrir</button></div></div>`).join("") || `<p class="vazio">${finS === "abertos" ? "Nada a receber." : "Nenhum pedido aqui."}</p>`}</div><nav class="pgs" aria-label="Páginas do financeiro">${pg.botoes}</nav>${pedidos.some(p => p.exemplo) ? `<p class="mut">Os valores incluem os pedidos de exemplo.</p>` : ""}`;
+}
+function planilha(sep) {
+  const n = v => v.toFixed(2).replace(".", ","), t = v => { v = String(v).replace(/[\t\r\n]+/g, " "); if (/^[=+\-@]/.test(v)) v = "'" + v; return sep === ";" ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  return [["Pedido", "Data", "Cliente", "WhatsApp", "Origem", "Andamento", "Situação", "Total", "Recebido", "Falta", "Formas"], ...listaFin(dadosFin()).map(({ p, f }) => [cod(p.id), dataBr(p.criado), p.cliente.nome, p.cliente.fone, p.canal, NOMES[p.status], PAG[f.sit][1], n(f.total), n(f.recebido), n(f.falta), [...new Set(R.pags(est, p).map(x => x.forma))].join(", ")])].map(l => l.map(t).join(sep)).join("\r\n");
+}
+function abrirPag(id) {
+  const p = pedidos.find(x => x.id === id), f = R.fin(est, p); pagId = id;
+  $("dlPag").innerHTML = `<button class="fx" data-a="fechar" aria-label="Fechar">×</button><form id="fPag" novalidate><h2>Registrar pagamento</h2><p>${esc(p.cliente.nome)}, pedido ${esc(cod(id))}. Total ${rs(f.total)}${f.recebido ? `, já recebido ${rs(f.recebido)}` : ""}.${f.consulta ? " Ainda há item sem preço." : ""}</p>
+  <label class="f">Valor recebido R$<input id="gVal" inputmode="decimal" value="${f.falta ? dec(f.falta) : ""}"></label><div class="ac">${f.falta && !f.recebido ? `<button type="button" class="b" data-a="metade" data-v="${dec(Math.round(f.total * 50) / 100)}">Entrada de 50%</button>` : ""}</div>
+  <div class="dois"><label class="f">Forma<select id="gFor">${["Pix", "Dinheiro", "Cartão"].map(x => `<option ${x === p.pagamento ? "selected" : ""}>${x}</option>`).join("")}</select></label><label class="f">Data<input id="gDia" type="date" value="${R.hoje()}" max="${R.hoje()}"></label></div>
+  <p class="erro" id="erPag" role="alert"></p><button class="b p">Registrar</button></form>`;
+  $("dlPag").showModal(); $("gVal").select();
+}
+async function salvarPag() {
+  const er = m => $("erPag").textContent = m, v = valor($("gVal").value), dt = $("gDia").value, forma = $("gFor").value, id = pagId; er("");
+  if (!v || Number.isNaN(v)) return er("Informe o valor recebido.");
+  if (!dt || dt > R.hoje()) return er("Informe uma data de hoje ou anterior.");
+  const [a, m, d] = dt.split("-"), em = (dt === R.hoje() ? new Date() : new Date(a, m - 1, d, 12)).toISOString(); let passou = 0;
+  const ok = await gravar(() => {
+    const n = structuredClone(pedidos.find(x => x.id === id)), f = n && R.fin(est, n); if (!n || n.status === "cancelado") return null;
+    if (!f.consulta && v > f.falta + .009) { passou = f.falta; return null; }
+    n.pagamentos = [...R.pags(est, n), { em, valor: v, forma }]; R.quita(est, n); R.marca(n, `Recebido ${rs(v)} (${forma})`);
+    return [{ tipo: "pedido", id, doc: n }];
+  }, `Recebimento de ${rs(v)} registrado`);
+  if (ok) $("dlPag").close(); else er(passou ? `O valor passa do que falta, que é ${rs(passou)}.` : "Não salvou. Confira e tente de novo.");
 }
 function vProducao() {
   const l = pedidos.filter(p => p.status === "producao").reverse().flatMap(p => p.itens.map((i, x) => ({ p, i, x })).filter(y => y.i.falta));
@@ -348,7 +405,11 @@ addEventListener("click", e => {
     validar: () => muda(["novo"], p => R.validar(est, p), prontoTxt("Tudo reservado, pedido pronto", "Validado, foi para produção")),
     feito: () => muda(["producao"], p => p.itens[d.x].falta ? R.produzido(p, +d.x) : null, prontoTxt("Pedido completo, foi para Prontos", "Peça produzida")),
     entregar: () => muda(["pronto"], doc(n => { n.status = "entregue"; R.marca(n, "Entregue"); }), "Pedido entregue"),
-    pago: () => { const v = !pedidos.find(x => x.id === d.id).pago; muda(["novo", "producao", "pronto", "entregue"], doc(n => { n.pago = v; R.marca(n, v ? "Pagamento recebido" : "Pagamento desmarcado"); }), v ? "Pagamento registrado" : "Pagamento desmarcado"); },
+    pagar: () => abrirPag(d.id), metade: () => { $("gVal").value = d.v; },
+    estorna: () => muda(["novo", "producao", "pronto", "entregue", "cancelado"], doc(n => { const l = [...R.pags(est, n)], [x] = l.splice(+d.n, 1); n.pagamentos = l; n.pago = false; R.quita(est, n); if (x) R.marca(n, `${n.status === "cancelado" ? "Devolvido" : "Estornado"} ${rs(x.valor)} (${x.forma})`); }), "Pagamento retirado"),
+    verPed: () => { vista = "pedidos"; buscaP = cod(d.id); sel = d.id; pags.ped = 1; ret(); scrollTo(0, 0); },
+    copiaFin: async () => navigator.clipboard.writeText(planilha("\t")).then(() => toast("Copiado. Cole no Excel ou no Google Planilhas.")).catch(() => toast("O navegador não deixou copiar.")),
+    csvFin: () => { const u = URL.createObjectURL(new Blob(["\ufeff" + planilha(";")], { type: "text/csv" })); Object.assign(document.createElement("a"), { href: u, download: `financeiro-marie3d-${R.hoje()}.csv` }).click(); setTimeout(() => URL.revokeObjectURL(u), 1000); },
     cancelar: () => { if (confirma !== d.id) { confirma = d.id; ret(); } else { confirma = ""; muda(["novo", "producao", "pronto"], p => R.cancelar(est, p), "Pedido cancelado"); } },
     reabrir: () => muda(["cancelado"], R.reabrir, "Pedido reaberto, valide de novo"),
     novoItem: () => abrirItem(null), editItem: () => abrirItem(d.id),
@@ -371,6 +432,8 @@ addEventListener("click", e => {
 addEventListener("change", e => {
   const t = e.target, d = t.dataset; if ($("ret").hidden) return;
   if (t.id === "soF") { soFalta = t.checked; pags.est = 1; ret(); }
+  if (t.id === "fPer") { finP = t.value; pags.fin = 1; ret(); }
+  if (t.id === "fSit") { finS = t.value; pags.fin = 1; ret(); }
   if (t.id === "sItem") { filtroS = t.value; pags.cad = 1; ret(); }
   if (t.id === "nItem" || t.id === "nOp") novoOps();
   if (t.id === "nEnt") $("nBoxEnd").hidden = t.value !== "Entrega";
@@ -407,6 +470,7 @@ addEventListener("submit", async e => {
   if (id === "fItem") salvarItem();
   if (id === "fNovo") novoSalva();
   if (id === "fPromo") salvarPromo();
+  if (id === "fPag") salvarPag();
   if (id === "fCat") {
     const n = $("nCat").value.trim().replace(/\s+/g, " "); if (!n) return $("nCat").focus();
     if (["todos", "promocoes", ...categorias().map(semAcento)].includes(semAcento(n))) return $("erCat").textContent = "Essa categoria já existe.";

@@ -6,7 +6,8 @@ const avisa = () => ouvintes.forEach(f => f(dados));
 const ordena = l => l.sort((a, b) => b.criado.localeCompare(a.criado));
 const codigo = () => { const a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(5)); return [...r].map(x => a[x % a.length]).join(""); };
 const fim = s => String(s || "").replace(/\D/g, "").slice(-4);
-const publico = p => ({ id: p.id, status: p.status, pago: !!p.pago, criado: p.criado, itens: p.itens.map(i => ({ nome: i.nome, qtd: i.qtd })) });
+const publico = p => ({ id: p.id, status: p.status, pago: !!p.pago, criado: p.criado, itens: p.itens.map(i => ({ nome: i.nome, qtd: i.qtd })),
+  ...(p.valores ? { total: p.valores.total, recebido: p.pagamentos ? p.pagamentos.reduce((a, x) => a + x.valor, 0) : p.pago ? p.valores.total : 0 } : {}) });
 const limpo = o => JSON.parse(JSON.stringify(o)); // o Firestore não aceita undefined
 const falha = e => { console.error(e); BD.erro = "Sem conexão com os dados. Recarregue a página."; avisa(); };
 const caminho = o => fs.doc(db, o.tipo === "pedido" ? "pedidos" : "estoque", o.id);
@@ -18,6 +19,7 @@ function confere(id, d) {
     criado: d.em?.toDate ? d.em.toDate().toISOString() : t(d.criado, 30) || new Date().toISOString(),
     cliente: { nome: t(c.nome, 80), fone: t(c.fone, 20), endereco: t(c.endereco, 250) }, entrega: t(d.entrega, 20), pagamento: t(d.pagamento, 20), obs: t(d.obs, 400), canal: t(d.canal, 20), totalVisto: Number(d.totalVisto) || 0,
     historico: d.equipe === true ? d.historico || [] : [], ...(d.equipe === true && d.valores ? { valores: d.valores } : {}), ...(d.exemplo ? { exemplo: true } : {}),
+    ...(d.equipe === true && Array.isArray(d.pagamentos) ? { pagamentos: d.pagamentos.map(x => ({ em: t(x.em, 30), valor: Number(x.valor) || 0, forma: t(x.forma, 20) })) } : {}),
     itens: (Array.isArray(d.itens) ? d.itens : []).slice(0, 60).map(i => {
       const n = { id: t(i?.id, 40), nome: t(i?.nome, 80), detalhe: t(i?.detalhe, 250), qtd: Math.min(99, Math.max(1, Math.floor(Number(i?.qtd)) || 1)) };
       if (typeof i?.op === "string") n.op = i.op; if (Number.isInteger(i?.cor)) n.cor = i.cor; if (i?.acab) n.acab = t(i.acab, 40); if (i?.texto) n.texto = t(i.texto, 80);
